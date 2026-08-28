@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+
+Results/
+
+*.egg-info/
+
+.DS_Store
+.vscode/
+
+validation/Linear/LF/

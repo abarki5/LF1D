@@ -1,0 +1,46 @@
+"""
+=====================================================================
+   Lip-field damage model - LF-CZM model
+       >> Logger module:
+           o Console logging
+           o Simulation log file
+=====================================================================
+
+@code contributors:
+    Jihed ZGHAL
+    Abdelmalek BARKI (barki.malek97@gmail.com)
+    Nesrine AISSA
+
+@Organization:      LEME-EA4416, Paris Nanterre University
+@FeniCSx Version:   0.9.0
+"""
+
+import logging
+import os
+
+
+def setup_logger(res_folder, *, level=logging.DEBUG):
+    """Configure and return the logger used by the sequential simulation."""
+    logger = logging.getLogger("LF1D")
+    logger.setLevel(level)
+    logger.propagate = False
+
+    # Avoid duplicated handlers if setup_logger is called more than once.
+    if logger.handlers:
+        return logger
+
+    formatter = logging.Formatter(fmt="%(asctime)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+
+    stream_handler = logging.StreamHandler()
+    stream_handler.setLevel(level)
+    stream_handler.setFormatter(formatter)
+    logger.addHandler(stream_handler)
+
+    os.makedirs(res_folder, exist_ok=True)
+    log_file = os.path.join(res_folder, "simulation.log")
+    file_handler = logging.FileHandler(log_file)
+    file_handler.setLevel(level)
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+
+    return logger

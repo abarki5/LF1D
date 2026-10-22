@@ -3,7 +3,7 @@
    Lip-field damage model - LF-CZM model
        >> Material module:
            o 1D constitutive relations
-           o LF-CZM degradation function
+           o LF-CZM constitutive function
 =====================================================================
 
 @code contributors:
@@ -57,10 +57,10 @@ class LFCZM_Material:
 
     def _compute_l_max(self):
         """Return the practical convexity upper bound for the Lip-field length."""
-        factors = {"Linear_softening": 1.081,
+        factors = {"Linear_softening": 1.08,
                    "Cornelissen_softening": 0.44,
                    "Exponential_softening": 0.69,
-                   "Hyperbolic_softening": 0.48}
+                   "Hyperbolic_softening": 0.54}
         if self.czm_type not in factors:
             raise ValueError(f"Unsupported CZM type: {self.czm_type}")
 

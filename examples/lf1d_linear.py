@@ -14,7 +14,6 @@
 @FeniCSx Version:   0.9.0
 """
 # ---- Import modules and python environment ----
-
 import time
 import numpy as np
 import basix
@@ -305,29 +304,28 @@ for (Incr, t) in enumerate(loads):
     # Solve the alternate minimization
     try:
         start = time.perf_counter()
-        ERROR, err_u_Linf, err_d_Linf, iter = alternate_minimization(
-            u,
-            d,
-            uold=uold,
-            dold=dold,
-            d_min=d_min,
-            d_max=d_max,
-            Vdam=Vdam,
-            uL=uL,
-            E=E,
-            sigc=sigc,
-            DeltaU=DeltaU,
-            L=L,
-            node_middle=node_middle,
-            expr_Psi0=expr_Psi0,
-            Psi0_P=Psi0_P,
-            disp_solver=DispSolver,
-            dam_solver=DamSolver,
-            lip_solver=lip_solver,
-            reduce_lf=Reduce_LF,
-            logger=logger,
-            tol=staggered_tol,
-            max_iter=staggered_maxiter)
+        ERROR, err_u_Linf, err_d_Linf, iter = alternate_minimization(u,
+                                                                     d,
+                                                                     uold=uold,
+                                                                     dold=dold,
+                                                                     d_min=d_min,
+                                                                     d_max=d_max,
+                                                                     Vdam=Vdam,
+                                                                     uL=uL,
+                                                                     E=E,
+                                                                     sigc=sigc,
+                                                                     DeltaU=DeltaU,
+                                                                     L=L,
+                                                                     node_middle=node_middle,
+                                                                     expr_Psi0=expr_Psi0,
+                                                                     Psi0_P=Psi0_P,
+                                                                     disp_solver=DispSolver,
+                                                                     dam_solver=DamSolver,
+                                                                     lip_solver=lip_solver,
+                                                                     reduce_lf=Reduce_LF,
+                                                                     logger=logger,
+                                                                     tol=staggered_tol,
+                                                                     max_iter=staggered_maxiter)
         timestep = time.perf_counter() - start
         logger.info(f"{'='*80}")
         logger.info(f"Increment {Incr + 1}: Converged in {iter} iterations, walltime = {timestep:.6f}s")

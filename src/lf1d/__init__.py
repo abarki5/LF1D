@@ -5,9 +5,9 @@
 =====================================================================
 
 @code contributors:
-    Jihed ZGHAL
+    Jihed ZGHAL (jzghal@parisnanterre.fr)
     Abdelmalek BARKI (barki.malek97@gmail.com)
-    Nesrine AISSA
+    Nesrine AISSA (nesrine.aissa2112@gmail.com)
 
 @Organization:      LEME-EA4416, Paris Nanterre University
 @FeniCSx Version:   0.9.0

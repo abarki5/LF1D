@@ -233,9 +233,21 @@ Nout = 1
 - Abdelmalek BARKI — barki.malek97@gmail.com
 - Jihed ZGHAL
 - Nesrine AISSA
+- Laurent GALLIMARD
+- Isabelle BRUANT
+- Luc DAVENNE
 
 LEME-EA4416, Paris Nanterre University.
 
+## Citation
+
+If you use LF1D in your research, please cite the version of the software you
+used and the companion article, *A cohesive lip-field model for fracture with
+prescribed traction–separation laws*, in *Comptes Rendus Mécanique*.
+
+Use the [citation file](CITATION.cff) for the software citation. Include the
+DOI of the archived release when available.
+
 ## License
 
-See the `LICENSE` file for licensing information.
+LF1D is distributed under the [MIT License](LICENSE).

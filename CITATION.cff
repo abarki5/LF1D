@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use LF1D in your research, please cite the software and the companion paper listed in the README."
+type: software
+title: "LF1D: Lip-field cohesive-zone damage model in one dimension"
+authors:
+  - family-names: Barki
+    given-names: Abdelmalek
+  - family-names: Zghal
+    given-names: Jihed
+  - family-names: Aissa
+    given-names: Nesrine
+  - family-names: Gallimard
+    given-names: Laurent
+  - family-names: Bruant
+    given-names: Isabelle
+  - family-names: Davenne
+    given-names: Luc
+repository-code: "https://github.com/abarki5/LF1D"
+license: MIT

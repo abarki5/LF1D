@@ -245,8 +245,8 @@ If you use LF1D in your research, please cite the version of the software you
 used and the companion article, *A cohesive lip-field model for fracture with
 prescribed traction–separation laws*, in *Comptes Rendus Mécanique*.
 
-Use the [citation file](CITATION.cff) for the software citation. Include the
-DOI of the archived release when available.
+Use the [citation file](CITATION.cff) for the software citation. Version 0.1.0
+is archived on Zenodo under [DOI 10.5281/zenodo.24876863](https://doi.org/10.5281/zenodo.24876863).
 
 ## License
 

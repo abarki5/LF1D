@@ -148,3 +148,50 @@ class PostProcessor:
         if self.paraview_file is not None:
             self.paraview_file.close()
             self.paraview_file = None
+
+def read_validation_results(validation_dir, czm_type, Umax, U_profiles):
+    """Read the latest completed XDMF simulation and save compact validation data."""
+    from pathlib import Path
+    import pandas as pd
+
+    validation_dir = Path(validation_dir)
+    results_dir = validation_dir / "LF"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    runs = sorted((validation_dir.parents[1] / "Results").glob(f"LF1D_CZM_{czm_type}_*"))
+
+    if runs:
+        import h5py
+
+        run = runs[-1]
+        log = run / "simulation.log"
+        if not log.exists() or "Simulation completed" not in log.read_text():
+            raise RuntimeError(f"Simulation not completed: {run}")
+        data = pd.read_csv(run / "1D.data", sep=r"\s+")
+        if not np.isclose(data.Ux.iloc[-1], Umax):
+            raise ValueError(f"Expected Umax = {Umax}, obtained {data.Ux.iloc[-1]} in {run}")
+
+        profiles = []
+        with h5py.File(run / "1D_msh.h5", "r") as f:
+            x = f["Mesh/mesh/geometry"][:]
+            cells = f["Mesh/mesh/topology"][:]
+            x = x[cells, 0].mean(axis=1)
+            order = np.argsort(x)
+            for U in U_profiles:
+                i = np.argmin(np.abs(data.Ux.to_numpy() - U))
+                if not np.isclose(data.Ux.iloc[i], U):
+                    raise ValueError(f"No saved loading state at U = {U}")
+                step = str(int(data.Increment.iloc[i]))
+                damage = f["Function/Damage"][step][:].ravel()
+                profiles.append(pd.DataFrame({"arc_length": x[order], "Damage": damage[order]}))
+
+        shutil.copyfile(run / "1D.data", results_dir / "CZM.data")
+        for i, profile in enumerate(profiles, start=1):
+            profile.to_csv(results_dir / f"D_CZM_{i}.csv", index=False)
+        print(f"Results: {run.name}")
+    else:
+        data = pd.read_csv(results_dir / "CZM.data", sep=r"\s+")
+        profiles = [pd.read_csv(results_dir / f"D_CZM_{i}.csv")
+                    for i in range(1, len(U_profiles) + 1)]
+        print(f"Results: {results_dir}")
+
+    return data, profiles

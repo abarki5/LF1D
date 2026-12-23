@@ -86,9 +86,9 @@ class DamageNonlocalCasadi1D:
     def _ipopt_options(self, *, max_iter):
         return {
             "ipopt": {
-                "tol": 1e-10,
+                "tol": 1e-12,
                 "acceptable_iter": 0,
-                "constr_viol_tol": 1e-10,
+                "constr_viol_tol": 1e-12,
                 "bound_relax_factor": 0.0,
                 "jac_d_constant": "yes",
                 "hessian_approximation": "exact", # "limited-memory", "exact"

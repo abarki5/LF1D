@@ -5,11 +5,11 @@
            o Quasi-static simulation
 =====================================================================
 
-@code contributors: 
+@code contributors:
     Abdelmalek BARKI (barki.malek97@gmail.com)
     Jihed ZGHAL (jzghal@parisnanterre.fr)
     Nesrine AISSA (nesrine.aissa2112@gmail.com)
-    
+
 @Organization:      LEME-EA4416, Paris Nanterre University
 @FeniCSx Version:   0.12.0
 """
@@ -43,7 +43,7 @@ dam_maxiter = 100
 # ---- Material
 material_properties = {"E": 10000, "Gc": 1, "sigc": 50}
 
-# ---- Lip field 
+# ---- Lip field
 """
 Lip field damage model :
     - CZM
@@ -95,7 +95,7 @@ logger.info(f"Lip reduction: {Reduce_LF}")
 # Problem definition
 # =====================================================================
 """
-   >> Mesh 
+   >> Mesh
 """
 # Import mesh and extract relevant information
 NEF = int(Ratio/float(lc)) # Number of elements
@@ -106,7 +106,7 @@ dx = ufl.Measure("dx", domain=msh)
 IDLoad = 1 # ID for the load boundary condition
 right_facet = mesh.locate_entities_boundary(msh, msh.topology.dim - 1, lambda x: np.isclose(x[0], L) ) # Right boundary condition
 TagLoad = mesh.meshtags(msh, msh.topology.dim - 1, right_facet, IDLoad)
-ds = ufl.Measure("ds", domain=msh, subdomain_data=TagLoad) 
+ds = ufl.Measure("ds", domain=msh, subdomain_data=TagLoad)
 
 """
    >> Material parameters and Lip-field parameters
@@ -274,11 +274,11 @@ for (Incr, t) in enumerate(loads):
 
     # Update Dirichlet boundary conditions
     uL.value = t
-    
+
     # Update the irreversibility condition
     d.x.petsc_vec.copy(d_min.x.petsc_vec)
     d_min.x.scatter_forward()
-        
+
     # Solve the alternate minimization
     try:
         start = time.perf_counter()
@@ -314,8 +314,8 @@ for (Incr, t) in enumerate(loads):
         logger.error(f"[Critical Error] Simulation stopped at Increment {Incr + 1}: {e}")
         logger.error(f"{'='*80}")
         completed = False
-        break  
-    
+        break
+
     # Perform post-processing and data storage
     output.process_increment(Incr,
                              elastic_energy=elastic_energy,

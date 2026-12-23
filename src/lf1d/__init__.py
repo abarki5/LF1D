@@ -19,7 +19,7 @@ from .solvers import DamageNonlocalCasadi1D
 from .alternate_minimization import alternate_minimization
 from .postprocessing import PostProcessor
 from .logger import setup_logger
-from .analytical import dmax_linear, czm_linear_force, lf_czm_linear_reference, damage_profile, sigma_from_dmax
+from .analytical import dmax_linear, czm_linear_force, lf_czm_linear_reference, damage_profile, sigma_from_dmax, lf_czm_softening_reference
 
 __all__ = ["LFCZM_Material",
            "BCDisp",
@@ -32,4 +32,5 @@ __all__ = ["LFCZM_Material",
            "czm_linear_force",
            "lf_czm_linear_reference",
            "damage_profile",
-           "sigma_from_dmax"]
+           "sigma_from_dmax",
+           "lf_czm_softening_reference"]

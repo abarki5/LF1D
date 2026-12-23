@@ -11,23 +11,21 @@
     Nesrine AISSA (nesrine.aissa2112@gmail.com)
     
 @Organization:      LEME-EA4416, Paris Nanterre University
-@FeniCSx Version:   0.9.0
+@FeniCSx Version:   0.12.0
 """
 # ---- Import modules and python environment ----
 import time
 import numpy as np
 import basix
-import dolfinx.fem.petsc
 import ufl
 
 from mpi4py import MPI
 from petsc4py import PETSc
 from dolfinx import mesh, fem
+from dolfinx.fem.petsc import LinearProblem, NonlinearProblem
 
 from lf1d import (LFCZM_Material,
                   BCDisp,
-                  DisplacementSNES,
-                  DamageLocalSNES,
                   DamageNonlocalCasadi1D,
                   alternate_minimization,
                   PostProcessor,
@@ -37,9 +35,6 @@ from lf1d import (LFCZM_Material,
 staggered_tol = 1e-8
 staggered_maxiter = 2500
 
-disp_rtol = 1e-10
-disp_atol = 1e-12
-disp_maxiter = 100
 
 dam_rtol = 1e-10
 dam_atol = 1e-12
@@ -77,9 +72,13 @@ Umax = 0.041
 Format_file = "xdmf" # Results format: "xdmf" or "pvd"
 Nout = 1             # Save ParaView output every Nout increments
 
+
 # =====================================================================
 # Simulation initialization
 # =====================================================================
+if MPI.COMM_WORLD.size != 1:
+    raise RuntimeError("The CasADi/IPOPT example is sequential.")
+
 StartPgm = time.perf_counter()
 
 output = PostProcessor(model=Model, czm_type=CZM_Type, base_file="1D_")
@@ -89,6 +88,8 @@ output.backup_script(__file__)
 logger.info("Starting the simulation with the following configuration:")
 logger.info(f"Material properties: {material_properties}")
 logger.info(f"Lip-field model: {Model}")
+logger.info("Non-local solver: CasADi/IPOPT")
+logger.info(f"Lip reduction: {Reduce_LF}")
 
 # =====================================================================
 # Problem definition
@@ -116,7 +117,7 @@ E, Gc, sigc = [fem.Constant(msh, PETSc.ScalarType(material_properties[k])) for k
 l = fem.Constant(msh, PETSc.ScalarType(lc))
 material = LFCZM_Material(E=float(E), Gc=float(Gc), sigc=float(sigc), l=float(l), czm_type=CZM_Type, kappa=1e-8)
 
-xi, c, pp, a1, a2, a3, a4 = material.xi, material.c, material.pp, material.a1, material.a2, material.a3, material.a4
+c = material.c
 logger.info(
     f"Lip-field parameters: CZM_law = {material.czm_type}, "
     f"xi = {material.xi}, c = {material.c:.6e}, pp = {material.pp}, "
@@ -144,7 +145,7 @@ FE_gauss = basix.ufl.element("DG", msh.topology.cell_name(), degree=0)
 Vdam = fem.functionspace(msh, FE_gauss)
 
 # Function space for stress and strain post-processing
-V_gauss = fem.functionspace(msh, FE_gauss)
+V_gauss = Vdam
 
 
 # ---- Primary fields
@@ -188,13 +189,9 @@ bc_u = BCDisp(Vdisp, bc_u, coord_condition=node_right, ux=uL)
 
 # --- Damage boundary conditions
 bc_dam = []
-bc_dmin = []
-# node_middle is defined to locate the node at the center of the bar for damage localization
-coords_dam = Vdam.tabulate_dof_coordinates()[:, 0]
-idx_centre = np.argmin(np.abs(coords_dam - L / 2.0))
-logger.info(f"Indice of the node at the center: {idx_centre}, coordinate: {coords_dam[idx_centre]:.6e}")
-def node_middle(x):
-    return np.isclose(x[0], coords_dam[idx_centre])
+# Choose the same central element independently of the MPI partition.
+centre = (NEF//2 + 0.5)*size_element
+logger.info(f"Damage localization at x = {centre:.6e}")
 
 
 """
@@ -204,40 +201,33 @@ def node_middle(x):
 PsiP, PsiN = material.psi0(u), 0
 elastic_energy = material.g(d) * PsiP + PsiN
 dissipated_energy = Gc / c / l * material.alpha(d)
-external_work = ufl.inner(b, u)
 total_energy = elastic_energy + dissipated_energy
 
 # Cell-wise interpolation of the undamaged elastic energy for the CasADi solver
-expr_Psi0 = fem.Expression(PsiP, Vdam.element.interpolation_points())
+expr_Psi0 = fem.Expression(PsiP, Vdam.element.interpolation_points)
 
 
 # ---- Displacement problem
-# Displacement solver parameters
+v = ufl.TestFunction(Vdisp)
+du = ufl.TrialFunction(Vdisp)
+F_u = ufl.derivative(total_energy*dx, u, v)
+a_u = ufl.derivative(F_u, u, du)
+L_u = ufl.inner(b, v)*dx
+
 DispSolver_parameters = {
-    "snes_type": "ksponly",
-    "snes_atol": disp_atol,
-    "snes_rtol": disp_rtol,
-    "snes_max_it": disp_maxiter,
     "ksp_type": "preonly",
     "pc_type": "lu",
-    "snes_monitor": None,
-    "snes_converged_reason": None,
-    "snes_error_if_not_converged": True,
+    "ksp_error_if_not_converged": True,
 }
 
-DispSolver = DisplacementSNES(total_energy=total_energy,
-                                u=u,
-                                Vdisp=Vdisp,
-                                dx=dx,
-                                bcs=bc_u,
-                                options=DispSolver_parameters)
+DispSolver = LinearProblem(a_u, L_u, u=u, bcs=bc_u, petsc_options_prefix="disp_", petsc_options=DispSolver_parameters)
 
 # ---- Damage problems
 # Damage bounds
 d_min = fem.Function(Vdam, name="Lower bound")
-d_min.x.array[:] = 0.0
+d_min.x.petsc_vec.set(0.0)
 d_max = fem.Function(Vdam, name="Upper bound")
-d_max.x.array[:] = 1.0
+d_max.x.petsc_vec.set(1.0)
 
 # Damage solver parameters
 DamSolver_parameters = {
@@ -250,34 +240,20 @@ DamSolver_parameters = {
     "pc_type": "lu",
     "snes_monitor": None,
     "snes_converged_reason": None,
-    "snes_error_if_not_converged": False,
+    "snes_error_if_not_converged": True,
+    "ksp_error_if_not_converged": True,
 }
 
 # Local damage problem
-DamSolver = DamageLocalSNES(total_energy=total_energy,
-                            d=d,
-                            Vdam=Vdam,
-                            dx=dx,
-                            bcs=bc_dam,
-                            d_min=d_min,
-                            d_max=d_max,
-                            options=DamSolver_parameters)
-
+DamSolver = None
+if Reduce_LF:
+    q = ufl.TestFunction(Vdam)
+    F_d = ufl.derivative(total_energy*dx, d, q)
+    DamSolver = NonlinearProblem(F_d, d, bcs=bc_dam, petsc_options_prefix="dam_", petsc_options=DamSolver_parameters)
+    DamSolver.solver.setVariableBounds(d_min.x.petsc_vec, d_max.x.petsc_vec)
 
 # Non-local Lip-field damage problem
-lip_solver = DamageNonlocalCasadi1D(Vdam=Vdam,
-                                    dx=dx,
-                                    l=float(l),
-                                    h=float(size_element),
-                                    Gc=float(Gc),
-                                    c=float(c),
-                                    xi=float(xi),
-                                    pp=float(pp),
-                                    a1=float(a1),
-                                    a2=float(a2),
-                                    a3=float(a3),
-                                    a4=float(a4),
-                                    logger=logger)
+lip_solver = DamageNonlocalCasadi1D(Vdam=Vdam, dx=dx, material=material, h=size_element, logger=logger)
 
 # =====================================================================
 # Simulation
@@ -290,6 +266,7 @@ output.initialize_results_file(msh, Format_file)
 """
    >> Loading loop
 """
+completed = True
 for (Incr, t) in enumerate(loads):
     logger.info(f"{'='*80}")
     logger.info(f'>> Increment {Incr + 1}/{len(loads)} | Applied Displacement: {t:.6e}')
@@ -299,7 +276,8 @@ for (Incr, t) in enumerate(loads):
     uL.value = t
     
     # Update the irreversibility condition
-    d_min.x.array[:] = d.x.array
+    d.x.petsc_vec.copy(d_min.x.petsc_vec)
+    d_min.x.scatter_forward()
         
     # Solve the alternate minimization
     try:
@@ -316,7 +294,7 @@ for (Incr, t) in enumerate(loads):
                                                                      sigc=sigc,
                                                                      DeltaU=DeltaU,
                                                                      L=L,
-                                                                     node_middle=node_middle,
+                                                                     centre=centre,
                                                                      expr_Psi0=expr_Psi0,
                                                                      Psi0_P=Psi0_P,
                                                                      disp_solver=DispSolver,
@@ -326,13 +304,16 @@ for (Incr, t) in enumerate(loads):
                                                                      logger=logger,
                                                                      tol=staggered_tol,
                                                                      max_iter=staggered_maxiter)
+        if ERROR >= staggered_tol:
+            raise RuntimeError(f"Alternate minimization did not converge: error = {ERROR:.3e}")
         timestep = time.perf_counter() - start
         logger.info(f"{'='*80}")
         logger.info(f"Increment {Incr + 1}: Converged in {iter} iterations, walltime = {timestep:.6f}s")
-    except RuntimeError as e:
+    except (RuntimeError, PETSc.Error) as e:
         logger.error(f"{'='*80}")
         logger.error(f"[Critical Error] Simulation stopped at Increment {Incr + 1}: {e}")
         logger.error(f"{'='*80}")
+        completed = False
         break  
     
     # Perform post-processing and data storage
@@ -365,9 +346,10 @@ logger.info("Paraview file closed.")
 
 # Log total running time
 RunningTime = time.perf_counter() - StartPgm
-logger.info("Simulation completed")
+logger.info("Simulation completed" if completed else "Simulation stopped before completion")
 logger.info(f"Running time (wall) [s]: {RunningTime:.2f}")
 
 # Store the running time in a file
 output.write_running_time(RunningTime)
-
+if not completed:
+    raise SystemExit(1)

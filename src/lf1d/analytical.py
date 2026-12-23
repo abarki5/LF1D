@@ -10,7 +10,7 @@
     Nesrine AISSA (nesrine.aissa2112@gmail.com)
 
 @Organization:      LEME-EA4416, Paris Nanterre University
-@FeniCSx Version:   0.9.0
+@FeniCSx Version:   0.12.0
 """
 
 import numpy as np

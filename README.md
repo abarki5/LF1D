@@ -2,15 +2,15 @@
 
 One-dimensional implementation of a Lip-field cohesive-zone damage model (LF-CZM) using FEniCSx for the finite-element formulation and CasADi/IPOPT for the non-local damage problem.
 
-The code solves a quasi-static 1D bar problem with alternate minimization between displacement and damage. The local damage problem is handled with PETSc/SNES, while the non-local Lip-field constraint is solved with CasADi/IPOPT.
+The code solves a quasi-static 1D bar problem with alternate minimization between displacement and damage. The displacement and local damage problems use the FEniCSx `LinearProblem` and `NonlinearProblem` classes, respectively. The non-local damage problem uses CasADi/IPOPT. The material functions and Lip-field operators are implemented in dedicated modules.
 
 ## Features
 
 - 1D quasi-static damage simulation
 - LF-CZM formulation
 - FEniCSx finite-element discretization
-- PETSc/SNES displacement solver
-- PETSc/SNES constrained local damage solver
+- FEniCSx `LinearProblem` displacement solver
+- FEniCSx `NonlinearProblem` constrained local damage solver (PETSc/SNES)
 - CasADi/IPOPT non-local Lip-field solver
 - Reduced and full non-local damage formulations
 - Linear, exponential, hyperbolic and Cornelissen softening laws
@@ -30,6 +30,7 @@ LF1D/
 │       ├── alternate_minimization.py
 │       ├── analytical.py
 │       ├── boundary_conditions.py
+│       ├── lip.py
 │       ├── logger.py
 │       ├── material.py
 │       ├── postprocessing.py
@@ -67,7 +68,7 @@ python -m pip install -e .
 The implementation relies mainly on:
 
 - Python
-- FEniCSx 0.9.0
+- FEniCSx 0.12.0
 - UFL
 - Basix
 - PETSc / petsc4py
@@ -78,7 +79,7 @@ The implementation relies mainly on:
 - pandas
 - Matplotlib
 
-The code is currently intended for sequential execution. FEniCSx still uses an MPI communicator internally, and the example mesh is therefore created with `MPI.COMM_SELF`.
+The example is sequential and uses `MPI.COMM_SELF`.
 
 ## Running the example
 
@@ -132,9 +133,9 @@ For each loading increment, the code:
 
 1. updates the imposed displacement;
 2. updates the damage irreversibility bound;
-3. solves the displacement problem with PETSc/SNES;
-4. evaluates the undamaged elastic energy density;
-5. solves the local constrained damage problem;
+3. solves the displacement problem with `LinearProblem`;
+4. evaluates the undamaged elastic energy density in the DG0 space;
+5. solves the local constrained damage problem with `NonlinearProblem` when reduction is enabled;
 6. applies the non-local Lip-field correction with CasADi/IPOPT;
 7. checks convergence of the alternate minimization;
 8. writes post-processing data and ParaView output.
@@ -203,8 +204,6 @@ The main objects are exposed directly through the `lf1d` package:
 from lf1d import (
     LFCZM_Material,
     BCDisp,
-    DisplacementSNES,
-    DamageLocalSNES,
     DamageNonlocalCasadi1D,
     alternate_minimization,
     PostProcessor,
@@ -219,7 +218,7 @@ from lf1d import (
 
 ## Output
 
-Each simulation creates a dedicated results directory containing the simulation log, numerical results and ParaView files.
+Each simulation creates a dedicated results directory containing the simulation log, numerical results and ParaView files. Results are stored in `Results/`.
 
 The output format can be selected in the example with:
 

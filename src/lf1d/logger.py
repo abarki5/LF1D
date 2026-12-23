@@ -12,21 +12,25 @@
     Nesrine AISSA (nesrine.aissa2112@gmail.com)
 
 @Organization:      LEME-EA4416, Paris Nanterre University
-@FeniCSx Version:   0.9.0
+@FeniCSx Version:   0.12.0
 """
 
 import logging
 import os
 
 
-def setup_logger(res_folder, *, level=logging.DEBUG):
-    """Configure and return the logger used by the sequential simulation."""
+def setup_logger(res_folder, *, level=logging.DEBUG, comm=None):
+    """Configure and return the logger used by the simulation."""
     logger = logging.getLogger("LF1D")
     logger.setLevel(level)
     logger.propagate = False
 
     # Avoid duplicated handlers if setup_logger is called more than once.
     if logger.handlers:
+        return logger
+
+    if comm is not None and comm.rank != 0:
+        logger.addHandler(logging.NullHandler())
         return logger
 
     formatter = logging.Formatter(fmt="%(asctime)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")

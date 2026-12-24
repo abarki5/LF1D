@@ -22,6 +22,14 @@ The code solves a quasi-static 1D bar problem with alternate minimization betwee
 
 ```text
 LF1D/
+├── fitting/
+│   ├── lf_czm.py
+│   ├── linear.py
+│   ├── cornelissen.py
+│   ├── exponential.py
+│   ├── hyperbolic.py
+│   ├── Fig_fit/
+│   └── convexity/
 ├── examples/
 │   ├── lf1d_linear.py
 │   ├── lf1d_cornelissen.py
@@ -47,6 +55,24 @@ LF1D/
 ├── README.md
 ├── LICENSE
 └── .gitignore
+```
+
+## Cohesive law identification and convexity
+
+The `fitting/` directory contains the identification of the LF-CZM parameters,
+the comparison with the target cohesive laws, the minimization of the squared
+error and the analysis of convexity using the Bernstein basis. These scripts
+are independent of the finite-element implementation and require only NumPy,
+SciPy, SymPy and Matplotlib.
+
+From the repository root:
+
+```bash
+python fitting/linear.py
+python fitting/cornelissen.py
+python fitting/exponential.py
+python fitting/hyperbolic.py
+python fitting/convexity/bernstein.py
 ```
 
 ## Installation

@@ -12,7 +12,7 @@
     Nesrine AISSA (nesrine.aissa2112@gmail.com)
 
 @Organization:      LEME-EA4416, Paris Nanterre University
-@FeniCSx Version:   0.9.0
+@FeniCSx Version:   0.12.0
 """
 
 from dataclasses import dataclass, field
@@ -110,14 +110,14 @@ class LFCZM_Material:
         elif self.czm_type == "Exponential_softening":
             wc = None
             k0 = -(self.sigc**2) / self.Gc
-            xi = 0.5
-            pp = 3.0
+            xi = 19.0 / 20.0
+            pp = 5.0 / 2.0
 
         elif self.czm_type == "Hyperbolic_softening":
             wc = None
             k0 = -2.0 * self.sigc**2 / self.Gc
-            xi = 0.5
-            pp = 4.5
+            xi = 9.0 / 10.0
+            pp = 4.0
 
         elif self.czm_type == "Cornelissen_softening":
             wc = 5.1361 * self.Gc / self.sigc

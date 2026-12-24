@@ -2,19 +2,19 @@
 
 One-dimensional implementation of a Lip-field cohesive-zone damage model (LF-CZM) using FEniCSx for the finite-element formulation and CasADi/IPOPT for the non-local damage problem.
 
-The code solves a quasi-static 1D bar problem with alternate minimization between displacement and damage. The local damage problem is handled with PETSc/SNES, while the non-local Lip-field constraint is solved with CasADi/IPOPT.
+The code solves a quasi-static 1D bar problem with alternate minimization between displacement and damage. The displacement and local damage problems use the FEniCSx `LinearProblem` and `NonlinearProblem` classes, respectively. The non-local damage problem uses CasADi/IPOPT. The material functions and Lip-field operators are implemented in dedicated modules.
 
 ## Features
 
 - 1D quasi-static damage simulation
 - LF-CZM formulation
 - FEniCSx finite-element discretization
-- PETSc/SNES displacement solver
-- PETSc/SNES constrained local damage solver
+- FEniCSx `LinearProblem` displacement solver
+- FEniCSx `NonlinearProblem` constrained local damage solver (PETSc/SNES)
 - CasADi/IPOPT non-local Lip-field solver
 - Reduced and full non-local damage formulations
 - Linear, exponential, hyperbolic and Cornelissen softening laws
-- Analytical reference solutions for the linear softening law
+- Analytical reference solutions for all four softening laws
 - XDMF/PVD output for ParaView
 - Increment-wise logging and post-processing
 
@@ -23,22 +23,26 @@ The code solves a quasi-static 1D bar problem with alternate minimization betwee
 ```text
 LF1D/
 ├── examples/
-│   └── lf1d_linear.py
+│   ├── lf1d_linear.py
+│   ├── lf1d_cornelissen.py
+│   ├── lf1d_exponential.py
+│   └── lf1d_hyperbolic.py
 ├── src/
 │   └── lf1d/
 │       ├── __init__.py
 │       ├── alternate_minimization.py
 │       ├── analytical.py
 │       ├── boundary_conditions.py
+│       ├── lip.py
 │       ├── logger.py
 │       ├── material.py
 │       ├── postprocessing.py
 │       └── solvers.py
 ├── validation/
-│   └── Linear/
-│       ├── linear_softening.py
-│       ├── LF/
-│       └── Fig_CZM/
+│   ├── Linear/
+│   ├── Cornelissen/
+│   ├── Exponential/
+│   └── Hyperbolic/
 ├── pyproject.toml
 ├── README.md
 ├── LICENSE
@@ -67,7 +71,7 @@ python -m pip install -e .
 The implementation relies mainly on:
 
 - Python
-- FEniCSx 0.9.0
+- FEniCSx 0.12.0
 - UFL
 - Basix
 - PETSc / petsc4py
@@ -76,9 +80,10 @@ The implementation relies mainly on:
 - IPOPT
 - NumPy
 - pandas
+- h5py (validation data extraction)
 - Matplotlib
 
-The code is currently intended for sequential execution. FEniCSx still uses an MPI communicator internally, and the example mesh is therefore created with `MPI.COMM_SELF`.
+The example is sequential and uses `MPI.COMM_SELF`. The validation uses IPOPT with the MA57 linear solver; this requires an IPOPT build with MA57 available. The solver options are in `src/lf1d/solvers.py`.
 
 ## Running the example
 
@@ -86,6 +91,9 @@ After installing the package in editable mode, run:
 
 ```bash
 python examples/lf1d_linear.py
+python examples/lf1d_cornelissen.py
+python examples/lf1d_exponential.py
+python examples/lf1d_hyperbolic.py
 ```
 
 The main example keeps the simulation parameters explicitly visible at the top of the file, including:
@@ -132,44 +140,27 @@ For each loading increment, the code:
 
 1. updates the imposed displacement;
 2. updates the damage irreversibility bound;
-3. solves the displacement problem with PETSc/SNES;
-4. evaluates the undamaged elastic energy density;
-5. solves the local constrained damage problem;
+3. solves the displacement problem with `LinearProblem`;
+4. evaluates the undamaged elastic energy density in the DG0 space;
+5. solves the local constrained damage problem with `NonlinearProblem` when reduction is enabled;
 6. applies the non-local Lip-field correction with CasADi/IPOPT;
 7. checks convergence of the alternate minimization;
 8. writes post-processing data and ParaView output.
 
 ## Analytical validation
 
-The linear softening case is compared against closed-form LF-CZM and CZM reference solutions.
+All four softening laws are compared against analytical LF-CZM and CZM reference solutions.
 
-The analytical expressions are implemented in:
+The analytical expressions are implemented in `src/lf1d/analytical.py`. Each validation folder contains the numerical data, five damage profiles, a post-processing script, and the generated figures. The post-processing scripts automatically extract data from the latest completed XDMF simulation of the corresponding law in `Results/`, or use the included data if no simulation is available.
 
-```text
-src/lf1d/analytical.py
-```
-
-The validation script is located in:
-
-```text
-validation/Linear/linear_softening.py
-```
-
-It compares the numerical LF-CZM solution with the analytical reference through:
-
-- force-displacement response;
-- maximum damage-displacement response;
-- normalized stress versus maximum damage;
-- dissipated energy-displacement response;
-- spatial damage profiles.
-
-To run the validation:
+To regenerate the validation figures, run from the repository root:
 
 ```bash
 python validation/Linear/linear_softening.py
+python validation/Cornelissen/cornelissen_softening.py
+python validation/Exponential/exponential_softening.py
+python validation/Hyperbolic/hyperbolic_softening.py
 ```
-
-For the linear softening benchmark, the numerical and analytical solutions overlap over the complete response.
 
 ## Validation results
 
@@ -181,10 +172,6 @@ For the linear softening benchmark, the numerical and analytical solutions overl
 
 ![Maximum damage validation](validation/Linear/Fig_CZM/dmaxvsU.png)
 
-### Stress-damage relation
-
-![Stress-damage validation](validation/Linear/Fig_CZM/ScvsDmax.png)
-
 ### Dissipated energy
 
 ![Dissipated-energy validation](validation/Linear/Fig_CZM/WcvsU.png)
@@ -193,7 +180,7 @@ For the linear softening benchmark, the numerical and analytical solutions overl
 
 ![Damage-profile validation](validation/Linear/Fig_CZM/DvsX.png)
 
-The complete set of validation figures is generated by `validation/Linear/linear_softening.py` in `validation/Linear/Fig_CZM/`.
+The corresponding results for the other laws are available in [Cornelissen](validation/Cornelissen/), [Exponential](validation/Exponential/), and [Hyperbolic](validation/Hyperbolic/).
 
 ## Package API
 
@@ -203,8 +190,6 @@ The main objects are exposed directly through the `lf1d` package:
 from lf1d import (
     LFCZM_Material,
     BCDisp,
-    DisplacementSNES,
-    DamageLocalSNES,
     DamageNonlocalCasadi1D,
     alternate_minimization,
     PostProcessor,
@@ -214,12 +199,13 @@ from lf1d import (
     lf_czm_linear_reference,
     damage_profile,
     sigma_from_dmax,
+    lf_czm_softening_reference,
 )
 ```
 
 ## Output
 
-Each simulation creates a dedicated results directory containing the simulation log, numerical results and ParaView files.
+Each simulation creates a dedicated results directory containing the simulation log, numerical results and ParaView files. Results are stored in `Results/`.
 
 The output format can be selected in the example with:
 
@@ -243,7 +229,7 @@ LEME-EA4416, Paris Nanterre University.
 
 If you use LF1D in your research, please cite the version of the software you
 used and the companion article, *A cohesive lip-field model for fracture with
-prescribed traction–separation laws*, in *Comptes Rendus Mécanique*.
+prescribed traction–separation laws* (submitted to *Comptes Rendus Mécanique*).
 
 Use the [citation file](CITATION.cff) for the software citation. Version 0.1.0
 is archived on Zenodo under [DOI 10.5281/zenodo.24876863](https://doi.org/10.5281/zenodo.24876863).

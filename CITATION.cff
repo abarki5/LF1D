@@ -17,5 +17,4 @@ authors:
     given-names: Luc
 repository-code: "https://github.com/abarki5/LF1D"
 license: MIT
-version: "0.1.0"
-doi: "10.5281/zenodo.24876863"
+version: "0.2.0"
